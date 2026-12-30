@@ -8,7 +8,8 @@ st.set_page_config(page_title="Berlin Weather Dashboard 2024", layout="wide")
 st.title("🌤️ Berlin Weather Dashboard 2024")
 
 # Load Data
-json_path = Path("data/raw/openmeteo/weather_Berlin_2024.json")
+BASE_DIR = Path(__file__).resolve().parent
+json_path = BASE_DIR / "data/raw/openmeteo/weather_Berlin_2024.json"
 if json_path.exists():
     raw_data = json.loads(json_path.read_text())
     df = pd.DataFrame(raw_data['daily'])
@@ -19,13 +20,18 @@ if json_path.exists():
     min_date = df['time'].min().date()
     max_date = df['time'].max().date()
     
-    start_date, end_date = st.sidebar.date_input(
-        "Select Date Range",
-        value=[min_date, max_date],
-        min_value=min_date,
-        max_value=max_date
-    )
+    selected_dates = st.sidebar.date_input(
+    "Select Date Range",
+    value=(min_date, max_date),
+    min_value=min_date,
+    max_value=max_date
+)
 
+if len(selected_dates) != 2:
+    st.info("Please select a start and end date.")
+    st.stop()
+
+start_date, end_date = selected_dates
     # Filter dataframe
     filtered_df = df[(df['time'].dt.date >= start_date) & (df['time'].dt.date <= end_date)]
 
