@@ -72,5 +72,5 @@ else:
     # Data Table preview
     st.subheader("Raw Data")
     st.dataframe(filtered_df)
-else:
+
     st.error("Weather dataset not found. Please run the notebook data fetching cells first.")
