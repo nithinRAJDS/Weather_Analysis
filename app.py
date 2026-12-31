@@ -82,7 +82,7 @@ start_date, end_date = selected_dates
 
 # Filter data
 filtered_df = df[
-    (df["time"].dt.date >= start_date) & 
+    (df["time"].dt.date >= start_date) &
     (df["time"].dt.date <= end_date)
 ].copy()
 
