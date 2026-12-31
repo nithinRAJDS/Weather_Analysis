@@ -5,18 +5,28 @@ from pathlib import Path
 
 st.set_page_config(
     page_title="Berlin Weather Dashboard 2024",
-    page_icon="🌤️",
+    page_icon="☔ %",
     layout="wide"
 )
 
-st.title("🌤️ Berlin Weather Dashboard 2024")
+st.title("☔ % Berlin Weather Dashboard 2024")
 
-# Load dataset
+# Robust dataset path resolution
 BASE_DIR = Path(__file__).resolve().parent
-json_path = BASE_DIR / "data/raw/openmeteo/weather_Berlin_2024.json"
+possible_paths = [
+    BASE_DIR / "data/raw/openmeteo/weather_Berlin_2024.json",
+    Path("/content/data/raw/openmeteo/weather_Berlin_2024.json"),
+    Path("data/raw/openmeteo/weather_Berlin_2024.json")
+]
 
-if not json_path.exists():
-    st.error(f"Weather dataset not found: {json_path}")
+json_path = None
+for path in possible_paths:
+    if path.exists():
+        json_path = path
+        break
+
+if json_path is None:
+    st.error(f"Weather dataset not found in any of the checked locations: {[str(p) for p in possible_paths]}")
     st.stop()
 
 try:
@@ -72,7 +82,7 @@ start_date, end_date = selected_dates
 
 # Filter data
 filtered_df = df[
-    (df["time"].dt.date >= start_date) &
+    (df["time"].dt.date >= start_date) & 
     (df["time"].dt.date <= end_date)
 ].copy()
 
@@ -100,12 +110,12 @@ col1, col2, col3 = st.columns(3)
 
 col1.metric(
     "Average Temperature",
-    f"{filtered_df['temperature_2m_mean'].mean():.1f} °C"
+    f"{filtered_df['temperature_2m_mean'].mean():.1f} %C"
 )
 
 col2.metric(
     "Maximum Temperature",
-    f"{filtered_df['temperature_2m_max'].max():.1f} °C"
+    f"{filtered_df['temperature_2m_max'].max():.1f} %C"
 )
 
 col3.metric(
@@ -113,8 +123,8 @@ col3.metric(
     f"{filtered_df['precipitation_sum'].sum():.1f} mm"
 )
 
-# Temperature chart using built-in Streamlit functionality
-st.subheader("🌡️ Temperature Trends")
+# Temperature chart
+st.subheader("% Temperature Trends")
 
 chart_df = filtered_df.set_index("time")[
     [
@@ -127,7 +137,7 @@ chart_df = filtered_df.set_index("time")[
 st.line_chart(chart_df)
 
 # Precipitation chart
-st.subheader("🌧️ Daily Precipitation")
+st.subheader("% Daily Precipitation")
 
 precipitation_df = filtered_df.set_index("time")[
     ["precipitation_sum"]
@@ -136,14 +146,13 @@ precipitation_df = filtered_df.set_index("time")[
 st.bar_chart(precipitation_df)
 
 # Dataset preview
-st.subheader("📊 Weather Dataset")
+st.subheader("% Weather Dataset")
 
 st.dataframe(
     filtered_df,
     use_container_width=True
 )
 
-# Download data
 st.download_button(
     label="Download Filtered Data",
     data=filtered_df.to_csv(index=False),
