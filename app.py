@@ -1,44 +1,74 @@
 import streamlit as st
 import pandas as pd
 import json
+import requests
 from pathlib import Path
 
 st.set_page_config(
     page_title="Berlin Weather Dashboard 2024",
-    page_icon="☔ %",
+    page_icon="☔",
     layout="wide"
 )
 
-st.title("☔ % Berlin Weather Dashboard 2024")
+st.title("☔ Berlin Weather Dashboard 2024")
 
-# Robust dataset path resolution
+# Fallback fetch logic if files are missing
+def fetch_live_data():
+    url = "https://archive-api.open-meteo.com/v1/archive"
+    params = {
+        "latitude": 52.52,
+        "longitude": 13.41,
+        "start_date": "2024-01-01",
+        "end_date": "2024-12-31",
+        "daily": "temperature_2m_max,temperature_2m_min,temperature_2m_mean,precipitation_sum,wind_speed_10m_max,sunshine_duration",
+        "timezone": "UTC"
+    }
+    try:
+        res = requests.get(url, params=params, timeout=30)
+        res.raise_for_status()
+        return pd.DataFrame(res.json()["daily"])
+    except Exception as e:
+        st.error(f"Failed live data download: {e}")
+        return None
+
+# Robust file-searching
 BASE_DIR = Path(__file__).resolve().parent
 possible_paths = [
     BASE_DIR / "data/raw/openmeteo/weather_Berlin_2024.json",
+    BASE_DIR / "berlin_weather_2024.csv",
     Path("/content/data/raw/openmeteo/weather_Berlin_2024.json"),
-    Path("data/raw/openmeteo/weather_Berlin_2024.json")
+    Path("/content/berlin_weather_2024.csv"),
+    Path("data/raw/openmeteo/weather_Berlin_2024.json"),
+    Path("berlin_weather_2024.csv")
 ]
 
-json_path = None
+data_path = None
 for path in possible_paths:
     if path.exists():
-        json_path = path
+        data_path = path
         break
 
-if json_path is None:
-    st.error(f"Weather dataset not found in any of the checked locations: {[str(p) for p in possible_paths]}")
+df = None
+if data_path:
+    try:
+        if data_path.suffix == ".json":
+            with open(data_path, "r", encoding="utf-8") as file:
+                raw_data = json.load(file)
+            df = pd.DataFrame(raw_data["daily"])
+        elif data_path.suffix == ".csv":
+            df = pd.read_csv(data_path)
+    except Exception as e:
+        st.warning(f"Could not load file from {data_path}: {e}")
+
+if df is None:
+    st.info("Dataset not found locally. Fetching latest data from Open-Meteo API...")
+    df = fetch_live_data()
+
+if df is None:
+    st.error("Could not load weather data from files or API.")
     st.stop()
 
-try:
-    with open(json_path, "r", encoding="utf-8") as file:
-        raw_data = json.load(file)
-
-    df = pd.DataFrame(raw_data["daily"])
-    df["time"] = pd.to_datetime(df["time"])
-
-except (OSError, ValueError, KeyError, TypeError) as e:
-    st.error(f"Unable to load weather data: {e}")
-    st.stop()
+df["time"] = pd.to_datetime(df["time"])
 
 # Validate required columns
 required_columns = [
@@ -110,12 +140,12 @@ col1, col2, col3 = st.columns(3)
 
 col1.metric(
     "Average Temperature",
-    f"{filtered_df['temperature_2m_mean'].mean():.1f} %C"
+    f"{filtered_df['temperature_2m_mean'].mean():.1f} °C"
 )
 
 col2.metric(
     "Maximum Temperature",
-    f"{filtered_df['temperature_2m_max'].max():.1f} %C"
+    f"{filtered_df['temperature_2m_max'].max():.1f} °C"
 )
 
 col3.metric(
@@ -124,7 +154,7 @@ col3.metric(
 )
 
 # Temperature chart
-st.subheader("% Temperature Trends")
+st.subheader("Temperature Trends")
 
 chart_df = filtered_df.set_index("time")[
     [
@@ -137,7 +167,7 @@ chart_df = filtered_df.set_index("time")[
 st.line_chart(chart_df)
 
 # Precipitation chart
-st.subheader("% Daily Precipitation")
+st.subheader("Daily Precipitation")
 
 precipitation_df = filtered_df.set_index("time")[
     ["precipitation_sum"]
@@ -146,7 +176,7 @@ precipitation_df = filtered_df.set_index("time")[
 st.bar_chart(precipitation_df)
 
 # Dataset preview
-st.subheader("% Weather Dataset")
+st.subheader("Weather Dataset")
 
 st.dataframe(
     filtered_df,
